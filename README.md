@@ -26,21 +26,27 @@ both grains share the Poisson's ratio $ν$ and are in plane strain.
 **Elasticity (Lamé solution).** The radial displacement is
 
 ```math
-u_β(r) = B\,r \quad (r < R), \qquad u_α(r) = C\,r + \frac{D}{r} \quad (R < r < R_α)
+\Large u_β(r) = B\,r \quad (r < R), \qquad u_α(r) = C\,r + \frac{D}{r} \quad (R < r < R_α)
 ```
 
 with $u$ and the radial stress continuous at $r = R$ and $u_α(R_α) = ε R_α$.
 This gives a closed-form stored energy per unit length,
 
 ```math
-Q(R) = \frac{\pi R_α^2}{(1+ν)(1-2ν)} \Big[ E_α a_α^2 \big(1 - x^2\big)\big(1 + (1-2ν)\zeta^2 x^2\big) + E_β a_β^2 x^2 \Big]
+\Large Q(R) = \frac{\pi R_α^2}{(1+ν)(1-2ν)} \Big[ Q_α + Q_β \Big]
 ```
 
 ```math
-x = \frac{R}{R_α}, \quad
-a_α = \frac{\big((1-2ν)E_α + E_β\big) ε}{(1-2ν)E_α + E_β + ΔE\, x^2}, \quad
-a_β = \frac{2(1-ν)E_α\, ε}{(1-2ν)E_α + E_β + ΔE\, x^2}, \quad
-\zeta = \frac{ΔE}{(1-2ν)E_α + E_β}
+\Large Q_α = E_α a_α^2 \big(1 - x^2\big)\big(1 + (1-2ν)\zeta^2 x^2\big), \qquad Q_β = E_β a_β^2 x^2
+```
+
+```math
+\Large x = \frac{R}{R_α}, \qquad \zeta = \frac{ΔE}{(1-2ν)E_α + E_β}
+```
+
+```math
+\Large a_α = \frac{\big((1-2ν)E_α + E_β\big)\, ε}{(1-2ν)E_α + E_β + ΔE\, x^2}, \qquad
+a_β = \frac{2(1-ν)E_α\, ε}{(1-2ν)E_α + E_β + ΔE\, x^2}
 ```
 
 where $ΔE = E_α - E_β$.
@@ -49,13 +55,13 @@ where $ΔE = E_α - E_β$.
 $E_{tot}(R) = Q(R) + 2\pi R γ$. The soft grain grows when growth lowers $E_{tot}$:
 
 ```math
-\frac{dQ}{dR} + 2\pi γ < 0
+\Large \frac{dQ}{dR} + 2\pi γ < 0
 ```
 
 Since $Q \propto ε^2$, the threshold defines a **critical strain**
 
 ```math
-ε_c = \sqrt{\frac{2\pi γ}{\left| dQ/dR \right|_{ε = 1}}}
+\Large ε_c = \sqrt{\frac{2\pi γ}{\left| dQ/dR \right|_{ε = 1}}}
 ```
 
 ## Validation
