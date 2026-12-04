@@ -47,3 +47,38 @@ def elastic_release_rate(R, R_alpha, E_alpha, E_beta, nu, strain=1.0, h=None):
 def critical_strain(R, R_alpha, E_alpha, E_beta, nu, gamma):
     slope = elastic_release_rate(R, R_alpha, E_alpha, E_beta, nu, 1.0)
     return np.where(slope < 0, np.sqrt(2 * np.pi * gamma / np.abs(slope)), np.nan)
+
+
+def lame_constants(R, R_alpha, E_alpha, E_beta, nu, strain):
+    dE, base = moduli_terms(E_alpha, E_beta, nu)
+    x = R / R_alpha
+    den = base + dE * x**2
+    a_alpha = base * strain / den
+    a_beta = 2 * (1 - nu) * E_alpha * strain / den
+    return a_beta, a_alpha, dE / base * a_alpha * R**2
+
+
+def fields(r, R, R_alpha, E_alpha, E_beta, nu, strain):
+    B, C, D = lame_constants(R, R_alpha, E_alpha, E_beta, nu, strain)
+    r = np.asarray(r, dtype=float)
+    inside = r < R
+    k_b = E_beta / ((1 + nu) * (1 - 2 * nu))
+    k_a = E_alpha / ((1 + nu) * (1 - 2 * nu))
+    g_a = E_alpha / (1 + nu)
+    rr = np.where(r == 0, 1e-30, r)
+    u = np.where(inside, B * r, C * r + D / rr)
+    s_rr = np.where(inside, k_b * B, k_a * C - g_a * D / rr**2)
+    s_tt = np.where(inside, k_b * B, k_a * C + g_a * D / rr**2)
+    return u, s_rr, s_tt
+
+
+def release_rate_exact(R, R_alpha, E_alpha, E_beta, nu, strain=1.0):
+    dE, base = moduli_terms(E_alpha, E_beta, nu)
+    den = base + dE * (R / R_alpha) ** 2
+    return -4 * np.pi * E_alpha * dE * (1 - nu) * base * R * strain**2 / ((1 + nu) * (1 - 2 * nu) * den**2)
+
+
+def critical_strain_exact(R, R_alpha, E_alpha, E_beta, nu, gamma):
+    dE, base = moduli_terms(E_alpha, E_beta, nu)
+    den = base + dE * (R / R_alpha) ** 2
+    return den * np.sqrt((1 + nu) * (1 - 2 * nu) * gamma / (2 * (1 - nu) * E_alpha * dE * base * R))

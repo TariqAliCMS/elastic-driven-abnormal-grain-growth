@@ -10,7 +10,7 @@ from matplotlib.patches import Circle, FancyArrowPatch
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 from grain_energy import (elastic_energy, boundary_energy, elastic_energy_numerical,
-                          critical_strain)
+                          critical_strain, critical_strain_exact, fields)
 
 FIG = os.path.join(ROOT, "docs", "figures")
 RES = os.path.join(ROOT, "results")
@@ -99,9 +99,30 @@ def fig_energy(ratio=1.7, gamma=0.5):
     return ec
 
 
+def fig_fields(ratio=1.7, strain=0.003):
+    Ea = ratio * E_BETA
+    r = np.linspace(0, R_ALPHA, 800)
+    u, srr, stt = fields(r, R0, R_ALPHA, Ea, E_BETA, NU, strain)
+    fig, ax = plt.subplots(1, 2, figsize=(14, 5.6))
+    ax[0].plot(r / R_ALPHA, u / (strain * R_ALPHA), color=BLUE)
+    ax[0].plot(r / R_ALPHA, r / R_ALPHA, "--", color=GREY, lw=2, label="uniform strain")
+    ax[0].set_ylabel("displacement  $u / (ε R_α)$"); ax[0].legend(loc="upper left")
+    ax[1].plot(r / R_ALPHA, srr / 1e6, color=RED, label="$σ_{rr}$")
+    ax[1].plot(r / R_ALPHA, stt / 1e6, color=GOLD, label="$σ_{θθ}$")
+    ax[1].set_ylabel("stress  (MPa)"); ax[1].legend(loc="center right")
+    for a in ax:
+        a.axvspan(0, R0 / R_ALPHA, color="#f6d7a7", alpha=0.5)
+        a.text(0.5 * R0 / R_ALPHA, 0.06, "β", transform=a.get_xaxis_transform(), ha="center", fontsize=18)
+        a.text(0.6, 0.06, "α", transform=a.get_xaxis_transform(), ha="center", fontsize=18)
+        a.set_xlabel("$r / R_α$"); a.set_xlim(0, 1); a.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG, "analytical_fields.png"), dpi=150)
+    plt.close(fig)
+
+
 def load_simulation():
     d = np.loadtxt(os.path.join(RES, "simulated_critical_strain.csv"), delimiter=",", skiprows=1)
-    th = np.array([float(critical_strain(R0, R_ALPHA, r * E_BETA, E_BETA, NU, g)) for g, r, _ in d])
+    th = np.array([float(critical_strain_exact(R0, R_ALPHA, r * E_BETA, E_BETA, NU, g)) for g, r, _ in d])
     return d[:, 0], d[:, 1], d[:, 2], th
 
 
@@ -113,7 +134,7 @@ def fig_map_3d(gs, rs, es):
     from matplotlib import cm
     g = np.linspace(0.05, 4.6, 120); r = np.linspace(1.1, 2.0, 120)
     G, Rr = np.meshgrid(g, r)
-    EC = 100 * np.vectorize(lambda gg, rr: float(critical_strain(R0, R_ALPHA, rr * E_BETA, E_BETA, NU, gg)))(G, Rr)
+    EC = 100 * critical_strain_exact(R0, R_ALPHA, Rr * E_BETA, E_BETA, NU, G)
     norm = Normalize(vmin=0, vmax=EC.max())
     cmap = plt.get_cmap("turbo")
 
@@ -170,7 +191,7 @@ def fig_compare(gs, rs, es):
     fig, ax = plt.subplots(figsize=(7.8, 6.0))
     cols = {0.075: "#3498db", 0.625: "#16a085", 1.57: "#e69f00", 4.45: "#c0392b"}
     for gamma, col in cols.items():
-        th = [float(critical_strain(R0, R_ALPHA, rr * E_BETA, E_BETA, NU, gamma)) for rr in r]
+        th = [float(critical_strain_exact(R0, R_ALPHA, rr * E_BETA, E_BETA, NU, gamma)) for rr in r]
         ax.plot(r, 100 * np.array(th), color=col, label=f"γ = {gamma} J/m²")
         m = np.isclose(gs, gamma)
         ax.plot(rs[m], 100 * es[m], "o", color=col, mfc="white", mew=2.5, ms=10)
@@ -203,6 +224,9 @@ if __name__ == "__main__":
     fig_model()
     worst = fig_validation()
     ec = fig_energy()
+    fig_fields()
+    num = np.array([float(critical_strain(R0, R_ALPHA, rr * E_BETA, E_BETA, NU, gg)) for gg in (0.075, 1.0, 4.45) for rr in (1.1, 1.5, 2.0)])
+    exa = np.array([float(critical_strain_exact(R0, R_ALPHA, rr * E_BETA, E_BETA, NU, gg)) for gg in (0.075, 1.0, 4.45) for rr in (1.1, 1.5, 2.0)])
     gs, rs, es, th = load_simulation()
     fig_map_3d(gs, rs, es)
     fig_compare(gs, rs, es)
@@ -217,5 +241,6 @@ if __name__ == "__main__":
     q_uni = np.pi * R_ALPHA**2 * E * 0.005**2 / ((1 + NU) * (1 - 2 * NU))
     print(f"closed form vs numerical Lame: max relative difference {worst:.1e}")
     print(f"homogeneous limit: Q = {q_hom:.6e}, uniform-strain energy = {q_uni:.6e}")
+    print(f"closed-form critical strain vs numerical derivative: max relative difference {np.max(np.abs(exa / num - 1)):.1e}")
     print(f"critical strain, E_alpha/E_beta = 1.7, gamma = 0.5 J/m^2: {100 * ec:.3f} %")
     print(f"simulation vs analytical: mean {dev.mean():+.2f} %, rms {np.sqrt((dev**2).mean()):.2f} %, max |diff| {np.abs(dev).max():.2f} % over {len(dev)} cases")

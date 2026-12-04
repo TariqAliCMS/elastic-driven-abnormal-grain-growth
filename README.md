@@ -64,6 +64,22 @@ Since $Q \propto ε^2$, the threshold defines a **critical strain**
 \Large ε_c = \sqrt{\frac{2\pi γ}{\left| dQ/dR \right|_{ε = 1}}}
 ```
 
+which has the closed form
+
+```math
+\Large ε_c = \Big((1-2ν)E_α + E_β + ΔE\,x^2\Big)
+\sqrt{\frac{(1+ν)(1-2ν)\,γ}{2(1-ν)\,E_α\,ΔE\,\big((1-2ν)E_α + E_β\big)\,R}}
+```
+
+## Analytical solution
+
+The complete derivation is in **[docs/analytical_solution.md](docs/analytical_solution.md)**.
+It covers equilibrium, the boundary conditions, the Lamé constants, the stress fields, the
+stored energy, the exact energy release rate $dQ/dR$, and the closed-form critical strain.
+
+<p align="center"><img src="docs/figures/analytical_fields.png" width="90%"></p>
+<p align="center"><em>Analytical displacement and stresses across the two grains (E<sub>α</sub>/E<sub>β</sub> = 1.7, ε = 0.3 %): the soft grain β strains more than a uniform field and carries a lower stress.</em></p>
+
 ## Validation
 
 <p align="center"><img src="docs/figures/validation.png" width="62%"></p>
@@ -71,6 +87,7 @@ Since $Q \propto ε^2$, the threshold defines a **critical strain**
 | check | result |
 |---|---|
 | closed form vs an independent numerical Lamé solve (3 stiffness ratios, 41 sizes) | agree to **6 × 10⁻¹⁶** |
+| closed-form $ε_c$ vs $ε_c$ from the numerical derivative of $Q$ | agree to **2 × 10⁻⁹** |
 | homogeneous limit $E_α = E_β$ | equals the uniform-strain energy $\pi R_α^2 E ε^2 / ((1+ν)(1-2ν))$ exactly |
 | scaling $ε_c \propto \sqrt{γ}$ | $ε_c(4γ) / ε_c(γ) = 2.0000$ |
 
@@ -128,7 +145,8 @@ prints the validation numbers and the simulation-vs-theory statistics.
 
 | path | contents |
 |---|---|
-| `src/grain_energy.py` | stored energy $Q(R)$, boundary energy, numerical Lamé check, critical strain |
+| `src/grain_energy.py` | Lamé constants, stress fields, stored energy $Q(R)$, exact $dQ/dR$, closed-form critical strain, numerical Lamé check |
+| `docs/analytical_solution.md` | full step-by-step derivation |
 | `scripts/make_figures.py` | figures, validation and simulation comparison |
 | `results/simulated_critical_strain.csv` | critical strains measured in the simulations |
 | `results/simulation_vs_analytical.csv` | simulation, analytical and difference for all 80 cases |
