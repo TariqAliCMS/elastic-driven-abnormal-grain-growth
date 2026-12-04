@@ -11,7 +11,8 @@ This repository gives an exact analytical criterion for when that happens: the
 **critical strain** above which a soft grain grows abnormally, as a function of the
 grain-boundary energy and the elastic mismatch between the grains.
 
-<p align="center"><img src="docs/figures/critical_strain_map.png" width="62%"></p>
+<p align="center"><img src="docs/figures/critical_strain_3d.gif" width="62%"></p>
+<p align="center"><em>Critical strain for abnormal growth of the soft grain, as a function of grain-boundary energy γ and stiffness ratio.</em></p>
 
 ## Model
 
@@ -84,6 +85,8 @@ $ε_c = 0.28$ %):
   becomes stronger as it grows.
 
 ### Critical strain
+
+<p align="center"><img src="docs/figures/critical_strain_3d.png" width="62%"></p>
 
 <p align="center"><img src="docs/figures/critical_strain_curves.png" width="62%"></p>
 

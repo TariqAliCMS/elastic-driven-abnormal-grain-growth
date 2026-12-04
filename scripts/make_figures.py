@@ -99,20 +99,42 @@ def fig_energy(ratio=1.7, gamma=0.5):
     return ec
 
 
-def fig_map():
-    g = np.linspace(0.05, 1.0, 120); r = np.linspace(1.1, 2.0, 120)
+def fig_map_3d():
+    from PIL import Image
+    g = np.linspace(0.05, 1.0, 60); r = np.linspace(1.1, 2.0, 60)
     G, Rr = np.meshgrid(g, r)
-    EC = np.vectorize(lambda gg, rr: float(critical_strain(R0, R_ALPHA, rr * E_BETA, E_BETA, NU, gg)))(G, Rr)
-    fig, ax = plt.subplots(figsize=(7.8, 6.0))
-    cf = ax.contourf(G, Rr, 100 * EC, levels=14, cmap="viridis")
-    cs = ax.contour(G, Rr, 100 * EC, levels=[0.1, 0.2, 0.3, 0.5, 0.75, 1.0], colors="white", linewidths=1.8)
-    ax.clabel(cs, fmt="%.2g %%", fontsize=13)
-    cb = fig.colorbar(cf, ax=ax); cb.set_label("critical strain $ε_c$  (%)")
-    ax.set_xlabel("grain-boundary energy  γ  (J/m²)")
-    ax.set_ylabel("stiffness ratio  $E_α / E_β$")
-    fig.tight_layout()
-    fig.savefig(os.path.join(FIG, "critical_strain_map.png"), dpi=150)
+    EC = 100 * np.vectorize(lambda gg, rr: float(critical_strain(R0, R_ALPHA, rr * E_BETA, E_BETA, NU, gg)))(G, Rr)
+
+    def draw(azim, size=(8.4, 6.8)):
+        fig = plt.figure(figsize=size)
+        ax = fig.add_subplot(111, projection="3d")
+        surf = ax.plot_surface(G, Rr, EC, cmap="viridis", rstride=1, cstride=1, linewidth=0.2,
+                               edgecolor=(1, 1, 1, 0.3), antialiased=True, vmin=0, vmax=EC.max())
+        ax.set_zlim(0, EC.max() * 1.02)
+        ax.set_xlabel("γ  (J/m²)", labelpad=14)
+        ax.set_ylabel("$E_α / E_β$", labelpad=14)
+        ax.zaxis.set_rotate_label(False)
+        ax.set_zlabel("$ε_c$ (%)", labelpad=12, rotation=90)
+        ax.view_init(elev=26, azim=azim)
+        ax.set_box_aspect((1, 1, 0.8))
+        cb = fig.colorbar(surf, ax=ax, shrink=0.6, pad=0.1)
+        cb.set_label("critical strain $ε_c$ (%)")
+        fig.subplots_adjust(left=0.0, right=0.95, bottom=0.04, top=0.98)
+        return fig
+
+    fig = draw(135)
+    fig.savefig(os.path.join(FIG, "critical_strain_3d.png"), dpi=150)
     plt.close(fig)
+    frames = []
+    for az in np.linspace(135, 495, 36, endpoint=False):
+        fig = draw(az, size=(7.0, 5.7))
+        fig.canvas.draw()
+        frames.append(Image.fromarray(np.asarray(fig.canvas.buffer_rgba())[..., :3].copy()))
+        plt.close(fig)
+    pal = frames[0].quantize(colors=255, method=Image.Quantize.MEDIANCUT)
+    q = [fr.quantize(palette=pal, dither=Image.Dither.NONE) for fr in frames]
+    q[0].save(os.path.join(FIG, "critical_strain_3d.gif"), save_all=True, append_images=q[1:],
+              duration=110, loop=0)
 
 
 def fig_lines():
@@ -145,7 +167,7 @@ if __name__ == "__main__":
     fig_model()
     worst = fig_validation()
     ec = fig_energy()
-    fig_map()
+    fig_map_3d()
     fig_lines()
     scale = table()
     E = E_BETA
