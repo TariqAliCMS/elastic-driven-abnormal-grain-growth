@@ -1,18 +1,19 @@
 # Elastic Driving Force for Abnormal Grain Growth
 
 ![model](https://img.shields.io/badge/model-exact%20Lamé%20solution-blue)
-![validated](https://img.shields.io/badge/validated-machine%20precision-success)
+![validated](https://img.shields.io/badge/simulation%20vs%20theory-within%201%25-success)
 ![python](https://img.shields.io/badge/code-Python-orange)
 
 When a polycrystal is strained, an elastically **soft** grain stores less energy than its
 **stiffer** neighbours. If the soft grain grows, the stored elastic energy of the body falls,
 and this energy release can overcome the cost of the extra grain-boundary area.
-This repository gives an exact analytical criterion for when that happens: the
-**critical strain** above which a soft grain grows abnormally, as a function of the
-grain-boundary energy and the elastic mismatch between the grains.
+This repository gives an exact analytical criterion for when that happens, the
+**critical strain** above which a soft grain grows abnormally, and compares it with
+critical strains measured in simulations for 80 combinations of grain-boundary energy and
+elastic mismatch: **they agree within 1 %**.
 
 <p align="center"><img src="docs/figures/critical_strain_3d.gif" width="62%"></p>
-<p align="center"><em>Critical strain for abnormal growth of the soft grain, as a function of grain-boundary energy γ and stiffness ratio.</em></p>
+<p align="center"><em>Critical strain for abnormal growth of the soft grain against grain-boundary energy γ and stiffness ratio: analytical surface, simulations as white dots.</em></p>
 
 ## Model
 
@@ -69,8 +70,31 @@ Since $Q \propto ε^2$, the threshold defines a **critical strain**
 
 ## Results
 
-Parameters: aluminium-like soft grain, $E_β = 70.5$ GPa, $ν = 0.34$, $R_α = 1.6$ µm,
-soft-grain size $R_0 = 400$ nm.
+Parameters: aluminium-like soft grain, $E_β = 70.5$ GPa, $ν = 0.34$, matrix-grain radius
+$R_α = 3.2$ µm, soft-grain size $R_0 = 400$ nm.
+
+### Simulation vs analytical
+
+<p align="center"><img src="docs/figures/simulation_vs_analytical.png" width="62%"></p>
+
+<p align="center"><img src="docs/figures/parity.png" width="52%"></p>
+
+| 80 simulated cases (γ = 0.075–4.45 J/m², $E_α/E_β$ = 1.1–2.0) | difference from theory |
+|---|---|
+| mean | −0.50 % |
+| root mean square | 0.57 % |
+| largest | 1.05 % |
+
+- The simulations follow the analytical curves over the whole range: critical strains from
+  0.08 % to 2.5 %, a factor of 30.
+- A **larger elastic mismatch** lowers the critical strain sharply. Near $E_α ≈ E_β$ there is
+  almost no driving force and $ε_c$ diverges.
+- A **higher grain-boundary energy** raises it as $\sqrt{γ}$.
+- For typical metals ($γ ≈ 0.25$–$0.5$ J/m², stiffness ratios 1.3–2) the critical strain is
+  about **0.16–0.46 %**, within the elastic range, so elastic anisotropy alone can select
+  grains for abnormal growth.
+
+<p align="center"><img src="docs/figures/critical_strain_3d.png" width="62%"></p>
 
 ### Energy landscape
 
@@ -84,21 +108,6 @@ $ε_c = 0.28$ %):
 - **above** $ε_c$ the energy falls steeply: the soft grain grows abnormally, and the drive
   becomes stronger as it grows.
 
-### Critical strain
-
-<p align="center"><img src="docs/figures/critical_strain_3d.png" width="62%"></p>
-
-<p align="center"><img src="docs/figures/critical_strain_curves.png" width="62%"></p>
-
-- A **larger elastic mismatch** lowers the critical strain sharply. Near $E_α ≈ E_β$ there
-  is almost no driving force and $ε_c$ diverges.
-- A **higher grain-boundary energy** raises it as $\sqrt{γ}$.
-- For typical metals ($γ ≈ 0.25$–$0.5$ J/m², stiffness ratios 1.3–2) the critical strain is
-  about **0.2–0.5 %**, i.e. within the elastic range, so elastic anisotropy alone can select
-  grains for abnormal growth.
-
-The full table is in [`results/critical_strain.csv`](results/critical_strain.csv).
-
 ## Run
 
 ```bash
@@ -106,16 +115,17 @@ pip install -r requirements.txt
 python scripts/make_figures.py
 ```
 
-This writes every figure to `docs/figures/` and the tables to `results/`, and prints the
-validation numbers.
+This writes every figure to `docs/figures/` and the comparison table to `results/`, and
+prints the validation numbers and the simulation-vs-theory statistics.
 
 ## Files
 
 | path | contents |
 |---|---|
 | `src/grain_energy.py` | stored energy $Q(R)$, boundary energy, numerical Lamé check, critical strain |
-| `scripts/make_figures.py` | figures, tables and validation |
-| `results/critical_strain.csv` | $ε_c$ for γ = 0.1–1 J/m² and $E_α/E_β$ = 1.1–2.0 |
+| `scripts/make_figures.py` | figures, validation and simulation comparison |
+| `results/simulated_critical_strain.csv` | critical strains measured in the simulations |
+| `results/simulation_vs_analytical.csv` | simulation, analytical and difference for all 80 cases |
 | `results/validation.csv` | closed form vs numerical solution |
 
 ## Author

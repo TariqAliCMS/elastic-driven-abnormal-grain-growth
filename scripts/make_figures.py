@@ -23,7 +23,7 @@ plt.rcParams.update({"font.size": 18, "axes.titlesize": 18, "axes.labelsize": 19
 
 NU = 0.34
 E_BETA = 70.5e9
-R_ALPHA = 1600e-9
+R_ALPHA = 3200e-9
 R0 = 400e-9
 BLUE, RED, GOLD, GREY = "#1f3b57", "#c0392b", "#e69f00", "#7f8c8d"
 
@@ -99,81 +99,123 @@ def fig_energy(ratio=1.7, gamma=0.5):
     return ec
 
 
-def fig_map_3d():
-    from PIL import Image
-    g = np.linspace(0.05, 1.0, 60); r = np.linspace(1.1, 2.0, 60)
+def load_simulation():
+    d = np.loadtxt(os.path.join(RES, "simulated_critical_strain.csv"), delimiter=",", skiprows=1)
+    th = np.array([float(critical_strain(R0, R_ALPHA, r * E_BETA, E_BETA, NU, g)) for g, r, _ in d])
+    return d[:, 0], d[:, 1], d[:, 2], th
+
+
+def fig_map_3d(gs, rs, es):
+    import shutil
+    import subprocess
+    import tempfile
+    from matplotlib.colors import LightSource, Normalize
+    from matplotlib import cm
+    g = np.linspace(0.05, 4.6, 120); r = np.linspace(1.1, 2.0, 120)
     G, Rr = np.meshgrid(g, r)
     EC = 100 * np.vectorize(lambda gg, rr: float(critical_strain(R0, R_ALPHA, rr * E_BETA, E_BETA, NU, gg)))(G, Rr)
+    norm = Normalize(vmin=0, vmax=EC.max())
+    cmap = plt.get_cmap("turbo")
 
-    def draw(azim, size=(8.4, 6.8)):
-        fig = plt.figure(figsize=size)
-        ax = fig.add_subplot(111, projection="3d")
-        surf = ax.plot_surface(G, Rr, EC, cmap="viridis", rstride=1, cstride=1, linewidth=0.2,
-                               edgecolor=(1, 1, 1, 0.3), antialiased=True, vmin=0, vmax=EC.max())
+    def draw(azim, size=(9.0, 7.2), legend=True):
+        fig = plt.figure(figsize=size, facecolor="white")
+        ax = fig.add_subplot(111, projection="3d", facecolor="white")
+        ls = LightSource(azdeg=azim + 90, altdeg=55)
+        rgb = ls.shade(EC, cmap=cmap, norm=norm, blend_mode="soft", vert_exag=0.3, fraction=0.25)
+        ax.plot_surface(G, Rr, EC, facecolors=rgb, rstride=1, cstride=1, linewidth=0,
+                        antialiased=False, shade=False, alpha=0.92)
+        ax.plot_wireframe(G, Rr, EC, rstride=15, cstride=15, color="white", linewidth=0.6, alpha=0.6)
+        ax.scatter(gs, rs, 100 * es, s=34, color="white", edgecolor="black", linewidth=1.2,
+                   depthshade=False, label="simulation", zorder=10)
+        for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
+            axis.set_pane_color((1, 1, 1, 0))
+            axis._axinfo["grid"].update(color=(0.82, 0.82, 0.82, 1), linewidth=0.8)
         ax.set_zlim(0, EC.max() * 1.02)
-        ax.set_xlabel("γ  (J/m²)", labelpad=14)
-        ax.set_ylabel("$E_α / E_β$", labelpad=14)
+        ax.set_xlabel("γ  (J/m²)", labelpad=16)
+        ax.set_ylabel("$E_α / E_β$", labelpad=16)
         ax.zaxis.set_rotate_label(False)
         ax.set_zlabel("$ε_c$ (%)", labelpad=12, rotation=90)
         ax.view_init(elev=26, azim=azim)
         ax.set_box_aspect((1, 1, 0.8))
-        cb = fig.colorbar(surf, ax=ax, shrink=0.6, pad=0.1)
-        cb.set_label("critical strain $ε_c$ (%)")
+        sm = cm.ScalarMappable(norm=norm, cmap=cmap)
+        cb = fig.colorbar(sm, ax=ax, shrink=0.58, pad=0.1)
+        cb.set_label("analytical $ε_c$ (%)")
+        if legend:
+            ax.legend(loc="upper left", fontsize=15, frameon=False)
         fig.subplots_adjust(left=0.0, right=0.95, bottom=0.04, top=0.98)
         return fig
 
     fig = draw(135)
-    fig.savefig(os.path.join(FIG, "critical_strain_3d.png"), dpi=150)
+    fig.savefig(os.path.join(FIG, "critical_strain_3d.png"), dpi=200, facecolor="white")
     plt.close(fig)
-    frames = []
-    for az in np.linspace(135, 495, 36, endpoint=False):
-        fig = draw(az, size=(7.0, 5.7))
-        fig.canvas.draw()
-        frames.append(Image.fromarray(np.asarray(fig.canvas.buffer_rgba())[..., :3].copy()))
-        plt.close(fig)
-    pal = frames[0].quantize(colors=255, method=Image.Quantize.MEDIANCUT)
-    q = [fr.quantize(palette=pal, dither=Image.Dither.NONE) for fr in frames]
-    q[0].save(os.path.join(FIG, "critical_strain_3d.gif"), save_all=True, append_images=q[1:],
-              duration=110, loop=0)
+    tmp = tempfile.mkdtemp(dir=os.path.join(ROOT, "docs"))
+    try:
+        for k, az in enumerate(np.linspace(135, 495, 72, endpoint=False)):
+            fig = draw(az, size=(8.0, 6.4))
+            fig.savefig(os.path.join(tmp, f"f{k:03d}.png"), dpi=105, facecolor="white")
+            plt.close(fig)
+        out = os.path.join(FIG, "critical_strain_3d.gif")
+        pal = os.path.join(tmp, "palette.png")
+        src = ["-framerate", "6", "-i", os.path.join(tmp, "f%03d.png")]
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + src +
+                       ["-vf", "palettegen=max_colors=256:stats_mode=full", pal], check=True)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + src +
+                       ["-i", pal, "-lavfi", "paletteuse=dither=sierra2_4a", "-loop", "0", out], check=True)
+    finally:
+        shutil.rmtree(tmp)
 
 
-def fig_lines():
-    r = np.linspace(1.05, 2.0, 200)
-    fig, ax = plt.subplots(figsize=(7.6, 5.8))
-    for gamma, col in ((0.1, "#5dade2"), (0.25, BLUE), (0.5, GOLD), (1.0, RED)):
-        ec = [float(critical_strain(R0, R_ALPHA, rr * E_BETA, E_BETA, NU, gamma)) for rr in r]
-        ax.plot(r, 100 * np.array(ec), color=col, label=f"γ = {gamma} J/m²")
+def fig_compare(gs, rs, es):
+    r = np.linspace(1.05, 2.05, 200)
+    fig, ax = plt.subplots(figsize=(7.8, 6.0))
+    cols = {0.075: "#3498db", 0.625: "#16a085", 1.57: "#e69f00", 4.45: "#c0392b"}
+    for gamma, col in cols.items():
+        th = [float(critical_strain(R0, R_ALPHA, rr * E_BETA, E_BETA, NU, gamma)) for rr in r]
+        ax.plot(r, 100 * np.array(th), color=col, label=f"γ = {gamma} J/m²")
+        m = np.isclose(gs, gamma)
+        ax.plot(rs[m], 100 * es[m], "o", color=col, mfc="white", mew=2.5, ms=10)
+    ax.plot([], [], "-", color="k", label="analytical")
+    ax.plot([], [], "o", color="k", mfc="white", mew=2.5, ms=10, label="simulation")
     ax.set_xlabel("stiffness ratio  $E_α / E_β$")
     ax.set_ylabel("critical strain  $ε_c$  (%)")
-    ax.set_ylim(0, None); ax.grid(alpha=0.3); ax.legend(loc="upper right")
+    ax.set_ylim(0, None); ax.set_xlim(1.05, 2.05); ax.grid(alpha=0.3); ax.legend(loc="upper right", ncol=1)
     fig.tight_layout()
-    fig.savefig(os.path.join(FIG, "critical_strain_curves.png"), dpi=150)
+    fig.savefig(os.path.join(FIG, "simulation_vs_analytical.png"), dpi=150)
     plt.close(fig)
 
 
-def table():
-    gammas = [0.1, 0.25, 0.5, 0.75, 1.0]
-    ratios = [1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0]
-    with open(os.path.join(RES, "critical_strain.csv"), "w") as f:
-        f.write("gamma_J_per_m2," + ",".join(f"ratio_{r}" for r in ratios) + "\n")
-        for g in gammas:
-            f.write(f"{g}," + ",".join(f"{float(critical_strain(R0, R_ALPHA, r * E_BETA, E_BETA, NU, g)):.6f}" for r in ratios) + "\n")
-    s1 = float(critical_strain(R0, R_ALPHA, 1.5 * E_BETA, E_BETA, NU, 0.1))
-    s4 = float(critical_strain(R0, R_ALPHA, 1.5 * E_BETA, E_BETA, NU, 0.4))
-    return s4 / s1
+def fig_parity(gs, rs, es, th):
+    fig, ax = plt.subplots(figsize=(6.8, 6.4))
+    lim = [0, 100 * max(es.max(), th.max()) * 1.05]
+    ax.fill_between(lim, [0.98 * lim[0], 0.98 * lim[1]], [1.02 * lim[0], 1.02 * lim[1]], color=GREY, alpha=0.18, label="± 2 %")
+    ax.plot(lim, lim, "-", color="k", lw=2, label="perfect agreement")
+    sc = ax.scatter(100 * th, 100 * es, c=gs, cmap="turbo", s=70, edgecolor="black", linewidth=0.8, zorder=5)
+    cb = fig.colorbar(sc, ax=ax); cb.set_label("γ  (J/m²)")
+    ax.set_xlim(lim); ax.set_ylim(lim); ax.set_aspect("equal")
+    ax.set_xlabel("analytical  $ε_c$  (%)"); ax.set_ylabel("simulation  $ε_c$  (%)")
+    ax.grid(alpha=0.3); ax.legend(loc="upper left")
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG, "parity.png"), dpi=150)
+    plt.close(fig)
 
 
 if __name__ == "__main__":
     fig_model()
     worst = fig_validation()
     ec = fig_energy()
-    fig_map_3d()
-    fig_lines()
-    scale = table()
+    gs, rs, es, th = load_simulation()
+    fig_map_3d(gs, rs, es)
+    fig_compare(gs, rs, es)
+    fig_parity(gs, rs, es, th)
+    dev = 100 * (es - th) / th
+    with open(os.path.join(RES, "simulation_vs_analytical.csv"), "w") as f:
+        f.write("gamma_J_per_m2,E_alpha_over_E_beta,critical_strain_simulation,critical_strain_analytical,difference_percent\n")
+        for row in zip(gs, rs, es, th, dev):
+            f.write("%g,%g,%.6f,%.6f,%+.2f\n" % row)
     E = E_BETA
     q_hom = elastic_energy(0.5 * R_ALPHA, R_ALPHA, E, E, NU, 0.005)
     q_uni = np.pi * R_ALPHA**2 * E * 0.005**2 / ((1 + NU) * (1 - 2 * NU))
     print(f"closed form vs numerical Lame: max relative difference {worst:.1e}")
     print(f"homogeneous limit: Q = {q_hom:.6e}, uniform-strain energy = {q_uni:.6e}")
     print(f"critical strain, E_alpha/E_beta = 1.7, gamma = 0.5 J/m^2: {100 * ec:.3f} %")
-    print(f"sqrt(gamma) scaling: eps_c(0.4)/eps_c(0.1) = {scale:.4f} (expected 2)")
+    print(f"simulation vs analytical: mean {dev.mean():+.2f} %, rms {np.sqrt((dev**2).mean()):.2f} %, max |diff| {np.abs(dev).max():.2f} % over {len(dev)} cases")
