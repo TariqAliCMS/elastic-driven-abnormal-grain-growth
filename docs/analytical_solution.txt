@@ -1,0 +1,132 @@
+ANALYTICAL SOLUTION
+===================
+
+Derivation of the stored elastic energy of a soft grain inside a stiff grain, and of the
+critical strain for its abnormal growth. Every result is implemented in src/grain_energy.py
+and checked numerically in scripts/make_figures.py. The fields are plotted in
+docs/figures/analytical_fields.png.
+
+
+1. PROBLEM
+----------
+A circular grain beta of radius R and Young's modulus E_b sits at the centre of a grain alpha
+of outer radius R_a and modulus E_a > E_b. Both have Poisson's ratio nu and are in plane
+strain. The outer boundary is displaced radially by an equibiaxial strain eps.
+
+
+2. EQUILIBRIUM
+--------------
+The problem is axisymmetric, so the only displacement is radial, u(r).
+
+    strains:   e_rr = du/dr,     e_tt = u/r
+
+    stresses:  s_rr = E / ((1+nu)(1-2nu)) * [ (1-nu) e_rr + nu e_tt ]
+               s_tt = E / ((1+nu)(1-2nu)) * [ nu e_rr + (1-nu) e_tt ]
+
+Radial equilibrium,  d(s_rr)/dr + (s_rr - s_tt)/r = 0,  reduces to
+
+    d/dr [ (1/r) d(r u)/dr ] = 0     =>     u = C r + D / r
+
+
+3. DISPLACEMENT AND STRESS IN EACH GRAIN
+----------------------------------------
+u must be finite at r = 0, so the 1/r term vanishes in the inner grain:
+
+    u_b(r) = B r                 0 <= r < R
+    u_a(r) = C r + D / r         R < r <= R_a
+
+    inner grain:  s_rr = s_tt = E_b B / ((1+nu)(1-2nu))            (uniform)
+
+    outer grain:  s_rr = E_a C / ((1+nu)(1-2nu)) - (E_a/(1+nu)) D / r^2
+                  s_tt = E_a C / ((1+nu)(1-2nu)) + (E_a/(1+nu)) D / r^2
+
+
+4. BOUNDARY CONDITIONS
+----------------------
+    continuous displacement at r = R:     B R = C R + D / R
+    continuous radial traction at r = R:  s_rr(beta, R) = s_rr(alpha, R)
+    applied strain at r = R_a:            C R_a + D / R_a = eps R_a
+
+
+5. CONSTANTS
+------------
+Define
+
+    dE   = E_a - E_b
+    base = (1-2nu) E_a + E_b
+    x    = R / R_a
+    zeta = dE / base
+    den  = base + dE x^2
+
+Solving the three linear equations:
+
+    C = a_a = base * eps / den
+    B = a_b = 2 (1-nu) E_a * eps / den
+    D = zeta * a_a * R^2
+
+Because E_b < E_a, a_b > eps: the soft grain strains MORE than the applied strain.
+
+
+6. STORED ELASTIC ENERGY
+------------------------
+The stored energy per unit length equals the work done by the boundary traction:
+
+    Q = (1/2) * (2 pi R_a) * s_rr(R_a) * u(R_a) = pi R_a^2 * eps * s_rr(R_a)
+
+Substituting the constants:
+
+    Q(R) = pi R_a^2 / ((1+nu)(1-2nu)) * [ Q_a + Q_b ]
+
+    Q_a = E_a a_a^2 (1 - x^2) (1 + (1-2nu) zeta^2 x^2)
+    Q_b = E_b a_b^2 x^2
+
+Check: for E_a = E_b = E, zeta = 0 and a_a = a_b = eps, so
+Q = pi R_a^2 E eps^2 / ((1+nu)(1-2nu)), the energy of a uniformly strained disc.
+
+
+7. ENERGY RELEASE ON GROWTH
+---------------------------
+    dQ/dR = - 4 pi (1-nu) E_a dE base R eps^2 / ( (1+nu)(1-2nu) den^2 )
+
+This is negative whenever E_a > E_b: growing the soft grain always lowers the stored energy.
+
+
+8. GROWTH CRITERION
+-------------------
+With grain-boundary energy gamma, the total energy is  E_tot = Q(R) + 2 pi R gamma.
+The soft grain grows when
+
+    dE_tot/dR = dQ/dR + 2 pi gamma < 0
+
+
+9. CRITICAL STRAIN
+------------------
+Setting dE_tot/dR = 0 and solving for eps:
+
+    eps_c = den * sqrt( (1+nu)(1-2nu) gamma / ( 2 (1-nu) E_a dE base R ) )
+
+Above eps_c the soft grain grows abnormally; below it, the boundary energy wins and it shrinks.
+
+Scalings:
+    eps_c ~ sqrt(gamma)
+    eps_c ~ 1/sqrt(dE) for a small mismatch, so eps_c -> infinity as E_a -> E_b
+    eps_c ~ 1/sqrt(R)  for a small grain, so larger soft grains need less strain
+
+
+10. NUMERICAL CHECKS
+--------------------
+    constants vs direct numerical solve of the 3 x 3 system     agree to 6e-16
+    Q = pi R_a^2 eps s_rr(R_a) vs closed-form Q(R)               identical
+    closed-form dQ/dR vs finite difference of Q(R)               agree to 4e-9
+    closed-form eps_c vs eps_c from the numerical derivative     agree to 2e-9
+    continuity of u at r = R, and u(R_a) = eps R_a               exact
+    closed-form eps_c vs 80 simulations                          mean -0.50 %, largest 1.05 %
+
+
+FUNCTIONS IN src/grain_energy.py
+--------------------------------
+    lame_constants          B, C, D          (section 5)
+    fields                  u, s_rr, s_tt    (section 3)
+    elastic_energy          Q(R)             (section 6)
+    release_rate_exact      dQ/dR            (section 7)
+    critical_strain_exact   eps_c            (section 9)
